@@ -1,2 +1,54 @@
-# salli-alal-nabi
-A minimal, offline voice reminder with customizable intervals and support for personal recordings.
+# Salli Alal Nabi ﷺ
+
+> A small reminder for something far greater than ourselves.
+
+We spend our days occupied with work, responsibilities, ambitions, and the endless details of everyday life. Sometimes, hours pass, and we forget to pause and remember the Messenger of Allah, Muhammad ﷺ.
+
+This project was created with one humble intention: to make sending prayers upon the Prophet ﷺ a little more present in our daily lives.
+
+Not another productivity application. Not another complicated system. Just a gentle voice that reminds us, every now and then, to stop whatever occupies our minds and say:
+
+### The inspiration
+
+> كان رسولُ اللهِ صلَّى اللهُ عليه وسلَّمَ إذا جاء رُبُعُ اللَّيلِ قام فقال: **أيُّها النَّاسُ، اذكُروا اللهَ، أيُّها النَّاسُ، اذكُروا اللهَ، جاءَتِ الرَّاجِفةُ تَتْبَعُها الرَّادِفةُ ، جاءَتِ الرَّاجِفةُ تَتْبَعُها الرَّادِفةُ ، جاءَ الموتُ بما فيهِ، فقال أُبَيُّ بنُ كعبٍ رَضِيَ اللهُ عنه: فقلتُ: يا رسولَ اللهِ، إنِّي أُكْثِرُ الصَّلاةَ عليكَ، فما أجعَلُ لكَ مِن صَلاتي؟ قال: ما شِئْتَ، قلتُ: الرُّبُعَ؟ قال: ما شِئْتَ، وإنْ زِدْتَ فهو خيرٌ، قلتُ: النِّصْفَ؟ قال: ما شِئْتَ، وإنْ زِدْتَ فهو خيرٌ لكَ، قلتُ: الثُّلُثَيْنِ؟ قال: ما شِئْتَ، وإنْ زِدْتَ فهو خيرٌ، قلتُ: أجعَلُ لكَ صَلاتي كُلَّها؟ قال: إذنْ يُكفَى هَمُّكَ، ويُغفَرَ ذَنْبُكَ.**
+
+> خلاصة حكم المحدث : حسن
+الراوي : أبي بن كعب | المحدث : ابن حجر العسقلاني | التخريج : أخرجه الترمذي (2457) باختلاف يسير، وأحمد (21241، 21242) مفرقاً مختصراً
+
+---
+
+## What's inside?
+| Folder | Platform | Tech | Scheduling |
+|---|---|---|---|
+| [`mobile-app/`](mobile-app/) | Android + iOS | Flutter | Android: AlarmManager. iOS: best-effort (see below) |
+| [`browser-extension/`](browser-extension/) | Chrome / Edge | TypeScript, Manifest V3 | `chrome.alarms` while the browser is running |
+
+Both apps follow [design-document.md](design-document.md). They have the same single screen, terminology and colors. The design tokens are in `browser-extension/static/popup.css` and `mobile-app/lib/src/ui/theme.dart`; keep them in sync.
+
+## Principles
+
+- **Offline:** no backend, no network requests, no analytics. Tests fail if code tries to reach the network.
+- **Local storage only:** settings are `reminder_interval`. Imported MP3s are copied into app-private storage.
+- **Default voices:** there is one source of truth, `mobile-app/assets/voices/voice-{1,2,3}.mp3`. The extension build copies them.
+
+> **Replace the placeholder voices.** The three bundled MP3s are generated chimes. They are only there so the apps work and the tests pass.
+> Before release, replace them with the real recordings and keep the same file names.
+
+## Run the tests (offline)
+
+```bash
+cd browser-extension && npm install && npm test   # 58 tests (Vitest)
+cd mobile-app && flutter pub get && flutter test   # unit + widget tests
+```
+
+## Platform limits (not bugs)
+
+- **Android:** reminders use exact alarms when allowed. Otherwise they fall back to inexact alarms. Doze mode can delay them.
+- **iOS:** iOS cannot play arbitrary audio periodically in the background.
+  - While the app is open, a voice plays every interval.
+  - While it is closed, a repeating local notification reminds the user with the system sound. iOS notification sounds cannot be MP3.
+- **Browser:** reminders only run while the browser is running and the device is awake.
+
+---
+
+اللهم صل وسلم وبارك على نبينا محمد ﷺ
