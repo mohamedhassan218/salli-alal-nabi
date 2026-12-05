@@ -1,6 +1,12 @@
 # Salli Alal Nabi ﷺ
 
-> A small reminder for something far greater than ourselves.
+<div align="center">
+  <p align="center">
+    <img src="./browser-extension/static/icons/icon-128.png" alt="Logo" />
+  </p>
+<p align="center">
+<strong>A small reminder for something far greater than ourselves</strong></p>
+</div>
 
 We spend our days occupied with work, responsibilities, ambitions, and the endless details of everyday life. Sometimes, hours pass, and we forget to pause and remember the Messenger of Allah, Muhammad ﷺ.
 
