@@ -1,0 +1,29 @@
+name: salli_alal_nabi
+description: A gentle, offline voice reminder to send prayers upon the Prophet ﷺ.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  android_alarm_manager_plus: ^4.0.4
+  audioplayers: ^6.1.0
+  file_picker: ^8.1.2
+  flutter_local_notifications: ^18.0.1
+  path_provider: ^2.1.4
+  shared_preferences: ^2.3.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  fake_async: any
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/voices/
