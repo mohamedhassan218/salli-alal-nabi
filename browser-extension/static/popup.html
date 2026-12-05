@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Salli Alal Nabi</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="app">
+      <section class="identity">
+        <svg class="symbol" viewBox="0 0 48 48" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
+            <rect x="11" y="11" width="26" height="26" rx="2" />
+            <rect x="11" y="11" width="26" height="26" rx="2" transform="rotate(45 24 24)" />
+          </g>
+          <circle cx="24" cy="24" r="4" fill="currentColor" />
+        </svg>
+        <h1>Salli Alal Nabi</h1>
+        <p class="tagline">A gentle reminder to send prayers upon the Prophet&nbsp;ﷺ.</p>
+      </section>
+
+      <section class="card" aria-labelledby="interval-label">
+        <h2 id="interval-label" class="label">Reminder Interval</h2>
+        <div class="big-value">
+          <span id="interval-value">30</span>
+          <span id="interval-unit" class="unit">Minutes</span>
+        </div>
+        <input id="interval-slider" type="range" step="1" aria-label="Reminder interval in minutes" />
+        <div class="range-ends"><span>1</span><span>1440</span></div>
+        <label class="exact">
+          Minutes
+          <input id="interval-input" type="number" step="1" inputmode="numeric" />
+        </label>
+        <p id="interval-text" class="description">Every 30 minutes</p>
+        <p id="interval-error" class="message error" role="alert" hidden></p>
+      </section>
+
+      <section class="card" aria-labelledby="voices-label">
+        <h2 id="voices-label" class="label">Voice Collection</h2>
+        <p id="voice-count" class="count">3 recordings available</p>
+        <button id="add-mp3" class="button" type="button">+ Add MP3</button>
+        <input id="file-input" type="file" accept=".mp3,audio/mpeg" hidden />
+        <p class="hint">Default voices + your own. Your recordings stay on this device.</p>
+        <p id="voice-message" class="message" role="status"></p>
+      </section>
+
+      <footer class="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="status-text">Active</span>
+        <span id="next-text" class="next"></span>
+      </footer>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+      <button id="toast-close" class="toast-close" type="button" aria-label="Dismiss">×</button>
+      <p id="hadith-text" class="hadith" lang="ar" dir="rtl"></p>
+      <p id="hadith-grading" class="hadith-meta" lang="ar" dir="rtl"></p>
+      <p id="hadith-attribution" class="hadith-meta" lang="ar" dir="rtl"></p>
+      <a id="hadith-link" class="hadith-link" target="_blank" rel="noopener noreferrer">dorar.net</a>
+    </div>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>
