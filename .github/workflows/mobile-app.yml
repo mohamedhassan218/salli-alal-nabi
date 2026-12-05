@@ -1,0 +1,219 @@
+# CI/CD for the Flutter mobile app (mobile-app/).
+#
+# - Every push / PR touching the app: analyze, test, build Android (APK + AAB) and iOS (unsigned),
+#   upload the builds as workflow artifacts.
+# - Tag `mobile-v<version>` (e.g. mobile-v1.0.0): same as above, then publish a GitHub Release
+#   with the builds attached. The tag version must match `version:` in pubspec.yaml (without +build).
+#
+# Android signing (optional): add these repository secrets to sign release builds with your own key.
+# Without them, builds use the debug signing configured in android/app/build.gradle.kts.
+#   ANDROID_KEYSTORE_BASE64   base64 of the .jks file
+#   ANDROID_KEYSTORE_PASSWORD
+#   ANDROID_KEY_ALIAS
+#   ANDROID_KEY_PASSWORD
+# (build.gradle.kts must read android/key.properties for these to take effect; see README.)
+#
+# Isolated from the extension workflow: own path filters, own tag prefix, own concurrency group.
+
+name: Mobile App
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["mobile-v*"]
+    paths:
+      - "mobile-app/**"
+      - ".github/workflows/mobile-app.yml"
+  pull_request:
+    paths:
+      - "mobile-app/**"
+      - ".github/workflows/mobile-app.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-app-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_CHANNEL: stable
+
+defaults:
+  run:
+    working-directory: mobile-app
+
+jobs:
+  analyze-test:
+    name: Analyze & test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Read version
+        id: version
+        run: |
+          version=$(grep -E '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*([^+]+).*/\1/')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check tag matches version
+        if: startsWith(github.ref, 'refs/tags/mobile-v')
+        run: |
+          tag="${GITHUB_REF_NAME#mobile-v}"
+          if [ "$tag" != "${{ steps.version.outputs.version }}" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match pubspec version ${{ steps.version.outputs.version }}"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test
+        run: flutter test --coverage
+
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-app-coverage
+          path: mobile-app/coverage/lcov.info
+          if-no-files-found: ignore
+          retention-days: 7
+
+  build-android:
+    name: Build Android
+    needs: analyze-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Set up release signing (if secrets exist)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "No signing secrets; using the debug signing from build.gradle.kts."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storeFile=upload-keystore.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+
+      - name: Build APK
+        run: flutter build apk --release
+
+      - name: Build App Bundle
+        run: flutter build appbundle --release
+
+      - name: Rename outputs
+        run: |
+          v="${{ needs.analyze-test.outputs.version }}"
+          mkdir -p ../out
+          cp build/app/outputs/flutter-apk/app-release.apk "../out/salli-alal-nabi-$v.apk"
+          cp build/app/outputs/bundle/release/app-release.aab "../out/salli-alal-nabi-$v.aab"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-app-android
+          path: out/*
+          if-no-files-found: error
+          retention-days: 30
+
+  build-ios:
+    name: Build iOS (unsigned)
+    needs: analyze-test
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build iOS
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned app
+        run: |
+          v="${{ needs.analyze-test.outputs.version }}"
+          mkdir -p ../out/Payload
+          cp -R build/ios/iphoneos/Runner.app ../out/Payload/
+          (cd ../out && zip -qr "salli-alal-nabi-$v-unsigned.ipa" Payload && rm -rf Payload)
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-app-ios
+          path: out/*.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish GitHub Release
+    needs: [analyze-test, build-android, build-ios]
+    if: startsWith(github.ref, 'refs/tags/mobile-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mobile-app-android
+          path: out
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: mobile-app-ios
+          path: out
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Mobile App v${{ needs.analyze-test.outputs.version }}" \
+            --generate-notes
