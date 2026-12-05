@@ -41,6 +41,17 @@ cd browser-extension && npm install && npm test   # 58 tests (Vitest)
 cd mobile-app && flutter pub get && flutter test   # unit + widget tests
 ```
 
+## CI/CD (GitHub Actions)
+
+Each app has its own workflow. A workflow runs only when its app's files change.
+
+| Workflow | Runs on changes to | Does | Release tag |
+|---|---|---|---|
+| [browser-extension.yml](.github/workflows/browser-extension.yml) | `browser-extension/**`, `mobile-app/assets/voices/**` | typecheck → test → build → zip | `extension-v1.0.0` |
+| [mobile-app.yml](.github/workflows/mobile-app.yml) | `mobile-app/**` | analyze → test → Android APK/AAB + unsigned iOS build | `mobile-v1.0.0` |
+
+Every run uploads its builds as workflow artifacts. Pushing a release tag also creates a GitHub Release with the builds attached. The tag must match the app's version (`package.json`/`manifest.json`, or `pubspec.yaml`).
+
 ## Platform limits (not bugs)
 
 - **Android:** reminders use exact alarms when allowed. Otherwise they fall back to inexact alarms. Doze mode can delay them.
