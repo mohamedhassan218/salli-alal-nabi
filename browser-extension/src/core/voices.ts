@@ -1,5 +1,5 @@
 /**
- * Salli Alal Nabi
+ * Salli Ala El-Nabi
  *
  * This little piece of software was born from a simple hope:
  * that amidst the noise, responsibilities, and endless distractions
@@ -41,6 +41,17 @@ export const DEFAULT_VOICES: readonly Voice[] = [1, 2, 3].map((n) => ({
 
 export function buildCollection(customIds: readonly string[]): Voice[] {
   return [...DEFAULT_VOICES, ...customIds.map((id) => ({ kind: 'custom' as const, id }))];
+}
+
+/** Removes the voices the user unchecked; the result may be empty. */
+export function selectEnabled(voices: readonly Voice[], disabledIds: readonly string[]): Voice[] {
+  const disabled = new Set(disabledIds);
+  return voices.filter((v) => !disabled.has(v.id));
+}
+
+/** Label shown for a bundled voice in the voice list, e.g. "Voice 1". */
+export function defaultVoiceLabel(index: number): string {
+  return `Voice ${index + 1}`;
 }
 
 export function formatRecordingCount(count: number): string {

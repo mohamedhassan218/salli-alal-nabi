@@ -1,5 +1,5 @@
 /**
- * Salli Alal Nabi
+ * Salli Ala El-Nabi
  *
  * This little piece of software was born from a simple hope:
  * that amidst the noise, responsibilities, and endless distractions
@@ -45,7 +45,7 @@ describe('triggering a reminder', () => {
         },
         rng: () => r,
       });
-      expect(outcome.result).toBe('played');
+      if (outcome.result !== 'played') throw new Error(`expected played, got ${outcome.result}`);
       ids.add(outcome.voice.id);
     }
     expect([...ids]).toEqual(['default-1', 'default-2', 'default-3', 'custom-x', 'custom-y']);
@@ -77,5 +77,71 @@ describe('triggering a reminder', () => {
       play: async () => ({ status: 'error', message: 'decode failed' }),
     });
     expect(outcome).toMatchObject({ result: 'error', message: 'decode failed' });
+  });
+});
+
+describe('reminder respects the on/off switch and voice selection', () => {
+  it('does nothing while reminders are switched off', async () => {
+    const play = vi.fn(async (): Promise<PlayResponse> => ({ status: 'started' }));
+    const outcome = await triggerReminder({ listCustomIds: async () => [], isEnabled: async () => false, play });
+    expect(outcome).toEqual({ result: 'off' });
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it('plays when switched on', async () => {
+    const outcome = await triggerReminder({
+      listCustomIds: async () => [],
+      isEnabled: async () => true,
+      play: async () => ({ status: 'started' }),
+    });
+    expect(outcome.result).toBe('played');
+  });
+
+  it('never picks an unchecked voice', async () => {
+    const picked = new Set<string>();
+    for (let i = 0; i < 20; i++) {
+      const outcome = await triggerReminder({
+        listCustomIds: async () => ['custom-x', 'custom-y'],
+        listDisabledIds: async () => ['default-1', 'default-3', 'custom-x'],
+        play: async () => ({ status: 'started' }),
+        rng: () => i / 20,
+      });
+      if (outcome.result !== 'played') throw new Error(`expected played, got ${outcome.result}`);
+      picked.add(outcome.voice.id);
+    }
+    expect([...picked].sort()).toEqual(['custom-y', 'default-2']);
+  });
+
+  it('reports when every voice is unchecked instead of playing', async () => {
+    const play = vi.fn(async (): Promise<PlayResponse> => ({ status: 'started' }));
+    const outcome = await triggerReminder({
+      listCustomIds: async () => [],
+      listDisabledIds: async () => ['default-1', 'default-2', 'default-3'],
+      play,
+    });
+    expect(outcome).toEqual({ result: 'no-voices' });
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it('ignores stale ids of recordings that no longer exist', async () => {
+    const outcome = await triggerReminder({
+      listCustomIds: async () => [],
+      listDisabledIds: async () => ['custom-deleted'],
+      play: async () => ({ status: 'started' }),
+      rng: () => 0,
+    });
+    expect(outcome).toMatchObject({ result: 'played', voice: { id: 'default-1' } });
+  });
+
+  it('includes every voice if the selection cannot be read', async () => {
+    const outcome = await triggerReminder({
+      listCustomIds: async () => [],
+      listDisabledIds: async () => {
+        throw new Error('storage unavailable');
+      },
+      play: async () => ({ status: 'started' }),
+      rng: () => 0,
+    });
+    expect(outcome).toMatchObject({ result: 'played', voice: { id: 'default-1' } });
   });
 });

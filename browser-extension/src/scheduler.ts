@@ -1,5 +1,5 @@
 /**
- * Salli Alal Nabi
+ * Salli Ala El-Nabi
  *
  * This little piece of software was born from a simple hope:
  * that amidst the noise, responsibilities, and endless distractions
@@ -32,6 +32,7 @@ import { isValidInterval } from './core/interval';
 /**
  * One named chrome.alarms alarm drives every reminder. Because alarms are keyed by name,
  * re-creating it replaces the old one, so duplicate jobs cannot accumulate.
+ * The id keeps the original name so existing installs keep (and replace) the same alarm.
  */
 export const ALARM_NAME = 'salli-alal-nabi-reminder';
 
@@ -46,6 +47,11 @@ export async function resetSchedule(alarms: AlarmsApi, interval: number): Promis
   if (!isValidInterval(interval)) throw new RangeError(`Invalid interval: ${interval}`);
   await alarms.clear(ALARM_NAME);
   await alarms.create(ALARM_NAME, { delayInMinutes: interval, periodInMinutes: interval });
+}
+
+/** Stops all reminders (the on/off switch is off). */
+export async function stopSchedule(alarms: AlarmsApi): Promise<void> {
+  await alarms.clear(ALARM_NAME);
 }
 
 /** Restores the schedule after a restart, keeping an existing alarm that already matches. */

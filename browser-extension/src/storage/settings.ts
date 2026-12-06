@@ -1,5 +1,5 @@
 /**
- * Salli Alal Nabi
+ * Salli Ala El-Nabi
  *
  * This little piece of software was born from a simple hope:
  * that amidst the noise, responsibilities, and endless distractions
@@ -36,6 +36,14 @@ export interface KeyValueArea {
 }
 
 export const INTERVAL_KEY = 'reminder_interval';
+/** On/off switch for reminders. Missing means on, so existing installs keep reminding. */
+export const ENABLED_KEY = 'reminders_enabled';
+/** Ids of voices the user unchecked. Stored as an exclusion list so new voices start included. */
+export const DISABLED_VOICES_KEY = 'disabled_voice_ids';
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((v) => typeof v === 'string');
+}
 
 export class SettingsStore {
   constructor(private readonly area: KeyValueArea) { }
@@ -56,5 +64,29 @@ export class SettingsStore {
   async setInterval(minutes: number): Promise<void> {
     if (!isValidInterval(minutes)) throw new RangeError(`Interval must be 1–1440, got ${minutes}`);
     await this.area.set({ [INTERVAL_KEY]: minutes });
+  }
+
+  /** Reminders are on unless the user explicitly switched them off. */
+  async isEnabled(): Promise<boolean> {
+    return (await this.area.get([ENABLED_KEY]))[ENABLED_KEY] !== false;
+  }
+
+  async setEnabled(enabled: boolean): Promise<void> {
+    await this.area.set({ [ENABLED_KEY]: enabled });
+  }
+
+  async getDisabledVoices(): Promise<string[]> {
+    const stored = (await this.area.get([DISABLED_VOICES_KEY]))[DISABLED_VOICES_KEY];
+    return isStringArray(stored) ? stored : [];
+  }
+
+  /** Includes (`true`) or excludes (`false`) one voice from the random pick. */
+  async setVoiceEnabled(id: string, enabled: boolean): Promise<string[]> {
+    const current = new Set(await this.getDisabledVoices());
+    if (enabled) current.delete(id);
+    else current.add(id);
+    const next = [...current];
+    await this.area.set({ [DISABLED_VOICES_KEY]: next });
+    return next;
   }
 }

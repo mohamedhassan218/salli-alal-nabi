@@ -1,5 +1,5 @@
 /**
- * Salli Alal Nabi
+ * Salli Ala El-Nabi
  *
  * This little piece of software was born from a simple hope:
  * that amidst the noise, responsibilities, and endless distractions
@@ -30,7 +30,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { initPopup, type PopupDeps } from '../src/popup/popup';
+import { initPopup, type PopupDeps, type PreviewAudio } from '../src/popup/popup';
 import { ALARM_NAME } from '../src/scheduler';
 import { SettingsStore } from '../src/storage/settings';
 import { FakeAlarms, FakeStorageArea } from './fakes/chrome';
@@ -41,25 +41,68 @@ const mp3Bytes = readFileSync(join(__dirname, '../../mobile-app/assets/voices/vo
 const flush = () => new Promise((r) => setTimeout(r, 0));
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-async function setup(storedInterval?: number) {
+class FakePreviewAudio implements PreviewAudio {
+  src = '';
+  paused = true;
+  listeners: Record<string, (() => void)[]> = {};
+  constructor(private failPlay = false) { }
+  async play() {
+    if (this.failPlay) throw new Error('NotAllowedError');
+    this.paused = false;
+  }
+  pause() {
+    this.paused = true;
+  }
+  addEventListener(type: 'ended' | 'error', l: () => void) {
+    (this.listeners[type] ??= []).push(l);
+  }
+  emit(type: 'ended' | 'error') {
+    this.listeners[type]?.forEach((l) => l());
+  }
+}
+
+interface SetupOptions {
+  storedInterval?: number;
+  enabled?: boolean;
+  disabledVoices?: string[];
+  customVoices?: string[];
+  failPlay?: boolean;
+}
+
+async function setup(storedIntervalOrOptions?: number | SetupOptions) {
+  const options: SetupOptions =
+    typeof storedIntervalOrOptions === 'number' ? { storedInterval: storedIntervalOrOptions } : (storedIntervalOrOptions ?? {});
   document.documentElement.innerHTML = new DOMParser().parseFromString(html, 'text/html').documentElement.innerHTML;
   const area = new FakeStorageArea();
-  if (storedInterval !== undefined) area.data.reminder_interval = storedInterval;
+  if (options.storedInterval !== undefined) area.data.reminder_interval = options.storedInterval;
+  if (options.enabled !== undefined) area.data.reminders_enabled = options.enabled;
+  if (options.disabledVoices) area.data.disabled_voice_ids = options.disabledVoices;
   const alarms = new FakeAlarms();
   const added: string[] = [];
+  const custom = (options.customVoices ?? []).map((name, i) => ({ id: `custom-pre-${i}`, name }));
+  const audios: FakePreviewAudio[] = [];
+  const revoked: string[] = [];
   const deps: PopupDeps = {
     settings: new SettingsStore(area),
     alarms,
     voices: {
       add: async (name) => {
         added.push(name);
+        custom.push({ id: `custom-${added.length}`, name });
         return `custom-${added.length}`;
       },
-      count: async () => added.length,
+      list: async () => [...custom],
+    },
+    preview: {
+      createAudio: () => (audios[audios.length] = new FakePreviewAudio(options.failPlay)),
+      resolveSource: async (voice) =>
+        voice.kind === 'default'
+          ? { src: `ext://${voice.path}` }
+          : { src: `blob:${voice.id}`, revoke: () => void revoked.push(voice.id) },
     },
   };
   await initPopup(document, deps);
-  return { area, alarms, added };
+  return { area, alarms, added, audios, revoked };
 }
 
 function commit(id: 'interval-slider' | 'interval-input', value: string) {
@@ -79,7 +122,7 @@ async function chooseFile(file: File) {
 describe('popup main screen', () => {
   it('shows identity, the default interval, voice count, and status on first launch', async () => {
     const { area } = await setup();
-    expect(document.querySelector('h1')?.textContent).toBe('Salli Alal Nabi');
+    expect(document.querySelector('h1')?.textContent).toBe('Salli Ala El-Nabi');
     expect(el('interval-value').textContent).toBe('30');
     expect(el('interval-unit').textContent).toBe('Minutes');
     expect(el('interval-text').textContent).toBe('Every 30 minutes');
@@ -145,7 +188,8 @@ describe('popup main screen', () => {
       const p = initPopup(document, {
         settings: new SettingsStore(area),
         alarms: new FakeAlarms(),
-        voices: { add: async () => 'x', count: async () => 0 },
+        voices: { add: async () => 'x', list: async () => [] },
+        preview: { createAudio: () => new FakePreviewAudio(), resolveSource: async () => ({ src: 'x' }) },
         toastMs: 1000,
       });
       await vi.runAllTimersAsync();
@@ -178,5 +222,168 @@ describe('popup main screen', () => {
     expect(el('voice-count').textContent).toBe('3 recordings available');
     expect(el('voice-message').classList.contains('error')).toBe(true);
     expect(el('voice-message').textContent).toBe('The file is not a valid MP3 recording.');
+  });
+});
+
+const row = (id: string) => document.querySelector<HTMLLIElement>(`.voice-row[data-voice-id="${id}"]`)!;
+const checkbox = (id: string) => row(id).querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+const playButton = (id: string) => row(id).querySelector<HTMLButtonElement>('.play-button')!;
+
+async function toggle(input: HTMLInputElement, checked: boolean) {
+  input.checked = checked;
+  input.dispatchEvent(new Event('change'));
+  for (let i = 0; i < 3; i++) await flush();
+}
+
+async function click(button: HTMLButtonElement) {
+  button.click();
+  for (let i = 0; i < 3; i++) await flush();
+}
+
+describe('popup on/off switch', () => {
+  it('is on by default and labelled as a switch', async () => {
+    await setup();
+    const toggleEl = el<HTMLInputElement>('enabled-toggle');
+    expect(toggleEl.checked).toBe(true);
+    expect(toggleEl.getAttribute('role')).toBe('switch');
+    expect(toggleEl.getAttribute('aria-checked')).toBe('true');
+    expect(el('enabled-state').textContent).toBe('On');
+  });
+
+  it('turning off stops reminders and persists the choice', async () => {
+    const { area, alarms } = await setup();
+    await commit('interval-slider', '20'); // creates the alarm
+    expect(alarms.alarms.has(ALARM_NAME)).toBe(true);
+    await toggle(el<HTMLInputElement>('enabled-toggle'), false);
+    expect(area.data.reminders_enabled).toBe(false);
+    expect(alarms.alarms.has(ALARM_NAME)).toBe(false);
+    expect(el('enabled-state').textContent).toBe('Off');
+    expect(el('status-text').textContent).toBe('Off');
+    expect(el('next-text').textContent).toBe('');
+    expect(document.querySelector('.app')!.classList.contains('off')).toBe(true);
+  });
+
+  it('turning back on reschedules with the saved interval', async () => {
+    const { area, alarms } = await setup({ storedInterval: 45, enabled: false });
+    expect(el<HTMLInputElement>('enabled-toggle').checked).toBe(false);
+    expect(el('status-text').textContent).toBe('Off');
+    await toggle(el<HTMLInputElement>('enabled-toggle'), true);
+    expect(area.data.reminders_enabled).toBe(true);
+    expect(alarms.alarms.get(ALARM_NAME)?.periodInMinutes).toBe(45);
+    expect(el('status-text').textContent).toBe('Active');
+    expect(document.querySelector('.app')!.classList.contains('off')).toBe(false);
+  });
+
+  it('saves interval changes while off without scheduling a reminder', async () => {
+    const { area, alarms } = await setup({ enabled: false });
+    await commit('interval-input', '90');
+    expect(area.data.reminder_interval).toBe(90);
+    expect(alarms.createCalls).toBe(0);
+    expect(el('status-text').textContent).toBe('Off');
+    await toggle(el<HTMLInputElement>('enabled-toggle'), true);
+    expect(alarms.alarms.get(ALARM_NAME)?.periodInMinutes).toBe(90);
+  });
+});
+
+describe('popup voice list', () => {
+  it('lists the default voices, each with a checkbox and a play button', async () => {
+    await setup();
+    const rows = document.querySelectorAll('.voice-row');
+    expect(rows).toHaveLength(3);
+    expect([...rows].map((r) => r.querySelector('.voice-name')?.textContent)).toEqual(['Voice 1', 'Voice 2', 'Voice 3']);
+    for (const id of ['default-1', 'default-2', 'default-3']) {
+      expect(checkbox(id).checked).toBe(true);
+      expect(playButton(id).getAttribute('aria-label')).toMatch(/^Play Voice \d$/);
+    }
+  });
+
+  it('lists custom recordings by file name, including newly imported ones', async () => {
+    await setup({ customVoices: ['grandpa.mp3'] });
+    expect(row('custom-pre-0').textContent).toContain('grandpa.mp3');
+    await chooseFile(new File([mp3Bytes], 'new-voice.mp3', { type: 'audio/mpeg' }));
+    expect(document.querySelectorAll('.voice-row')).toHaveLength(5);
+    expect(row('custom-1').textContent).toContain('new-voice.mp3');
+    expect(checkbox('custom-1').checked).toBe(true); // new voices start included
+    expect(el('voice-count').textContent).toBe('5 recordings available');
+  });
+
+  it('renders file names as text, never as HTML', async () => {
+    await setup({ customVoices: ['<img src=x onerror=alert(1)>.mp3'] });
+    expect(row('custom-pre-0').querySelector('img')).toBeNull();
+    expect(row('custom-pre-0').querySelector('.voice-name')?.textContent).toBe('<img src=x onerror=alert(1)>.mp3');
+  });
+
+  it('unchecking a voice excludes it from reminders; re-checking includes it again', async () => {
+    const { area } = await setup();
+    await toggle(checkbox('default-2'), false);
+    expect(area.data.disabled_voice_ids).toEqual(['default-2']);
+    expect(row('default-2').classList.contains('excluded')).toBe(true);
+    await toggle(checkbox('default-2'), true);
+    expect(area.data.disabled_voice_ids).toEqual([]);
+    expect(row('default-2').classList.contains('excluded')).toBe(false);
+  });
+
+  it('restores unchecked voices when reopened', async () => {
+    await setup({ disabledVoices: ['default-1', 'default-3'] });
+    expect(checkbox('default-1').checked).toBe(false);
+    expect(checkbox('default-2').checked).toBe(true);
+    expect(checkbox('default-3').checked).toBe(false);
+  });
+
+  it('keeps at least one voice checked', async () => {
+    const { area } = await setup({ disabledVoices: ['default-1', 'default-2'] });
+    await toggle(checkbox('default-3'), false);
+    expect(checkbox('default-3').checked).toBe(true);
+    expect(area.data.disabled_voice_ids).toEqual(['default-1', 'default-2']);
+    expect(el('voice-message').textContent).toBe('Keep at least one voice selected.');
+    expect(el('voice-message').classList.contains('error')).toBe(true);
+  });
+
+  it('plays a voice preview and stops it when pressed again', async () => {
+    const { audios } = await setup();
+    await click(playButton('default-2'));
+    expect(audios).toHaveLength(1);
+    expect(audios[0].src).toBe('ext://voices/voice-2.mp3');
+    expect(audios[0].paused).toBe(false);
+    expect(playButton('default-2').getAttribute('aria-pressed')).toBe('true');
+    expect(playButton('default-2').getAttribute('aria-label')).toBe('Stop Voice 2');
+    await click(playButton('default-2'));
+    expect(audios[0].paused).toBe(true);
+    expect(audios).toHaveLength(1);
+    expect(playButton('default-2').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('plays only one preview at a time', async () => {
+    const { audios } = await setup();
+    await click(playButton('default-1'));
+    await click(playButton('default-3'));
+    expect(audios).toHaveLength(2);
+    expect(audios[0].paused).toBe(true);
+    expect(audios[1].paused).toBe(false);
+    expect(playButton('default-1').classList.contains('playing')).toBe(false);
+    expect(playButton('default-3').classList.contains('playing')).toBe(true);
+  });
+
+  it('resets the button when the preview ends and frees custom recordings', async () => {
+    const { audios, revoked } = await setup({ customVoices: ['mine.mp3'] });
+    await click(playButton('custom-pre-0'));
+    expect(audios[0].src).toBe('blob:custom-pre-0');
+    audios[0].emit('ended');
+    expect(playButton('custom-pre-0').classList.contains('playing')).toBe(false);
+    expect(revoked).toEqual(['custom-pre-0']);
+  });
+
+  it('previews voices even when they are unchecked or reminders are off', async () => {
+    const { audios } = await setup({ enabled: false, disabledVoices: ['default-1'] });
+    await click(playButton('default-1'));
+    expect(audios[0]?.paused).toBe(false);
+  });
+
+  it('reports a preview that cannot be played', async () => {
+    await setup({ failPlay: true });
+    await click(playButton('default-1'));
+    expect(playButton('default-1').classList.contains('playing')).toBe(false);
+    expect(el('voice-message').textContent).toBe('“Voice 1” could not be played.');
+    expect(el('voice-message').classList.contains('error')).toBe(true);
   });
 });

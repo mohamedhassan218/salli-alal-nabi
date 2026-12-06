@@ -1,5 +1,5 @@
 /**
- * Salli Alal Nabi
+ * Salli Ala El-Nabi
  *
  * This little piece of software was born from a simple hope:
  * that amidst the noise, responsibilities, and endless distractions
@@ -28,29 +28,46 @@
  *
  */
 import { pickRandom, type Rng } from './core/random';
-import { buildCollection, type Voice } from './core/voices';
+import { buildCollection, selectEnabled, type Voice } from './core/voices';
 import type { PlayResponse } from './messages';
 
 export interface ReminderDeps {
   listCustomIds(): Promise<string[]>;
   play(voice: Voice): Promise<PlayResponse>;
+  /** The on/off switch. Omitted means on. */
+  isEnabled?(): Promise<boolean>;
+  /** Voices the user unchecked in the popup. Omitted means none. */
+  listDisabledIds?(): Promise<string[]>;
   rng?: Rng;
 }
 
 export type ReminderOutcome =
   | { result: 'played'; voice: Voice }
   | { result: 'skipped'; voice: Voice } // previous recording still playing
-  | { result: 'error'; voice: Voice; message: string };
+  | { result: 'error'; voice: Voice; message: string }
+  | { result: 'off' } // reminders switched off
+  | { result: 'no-voices' }; // every voice unchecked
 
-/** DESIGN_DOCUMENT §4.4: collect voices, pick one uniformly at random, play it, never overlap. */
+/**
+ * DESIGN_DOCUMENT §4.4: collect voices, drop the unchecked ones, pick one uniformly at random,
+ * play it, never overlap.
+ */
 export async function triggerReminder(deps: ReminderDeps): Promise<ReminderOutcome> {
+  if (deps.isEnabled && !(await deps.isEnabled())) return { result: 'off' };
   let customIds: string[] = [];
   try {
     customIds = await deps.listCustomIds();
   } catch {
     // Custom storage unavailable: still remind with the bundled voices.
   }
-  const voice = pickRandom(buildCollection(customIds), deps.rng)!; // never empty: 3 defaults
+  let disabledIds: string[] = [];
+  try {
+    disabledIds = (await deps.listDisabledIds?.()) ?? [];
+  } catch {
+    // Settings unavailable: treat every voice as included.
+  }
+  const voice = pickRandom(selectEnabled(buildCollection(customIds), disabledIds), deps.rng);
+  if (!voice) return { result: 'no-voices' };
   const response = await deps.play(voice);
   if (response.status === 'started') return { result: 'played', voice };
   if (response.status === 'busy') return { result: 'skipped', voice };

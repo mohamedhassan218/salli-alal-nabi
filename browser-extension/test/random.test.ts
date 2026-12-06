@@ -1,5 +1,5 @@
 /**
- * Salli Alal Nabi
+ * Salli Ala El-Nabi
  *
  * This little piece of software was born from a simple hope:
  * that amidst the noise, responsibilities, and endless distractions
@@ -28,7 +28,7 @@
  *
  */
 import { pickRandom } from '../src/core/random';
-import { DEFAULT_VOICES, buildCollection, formatRecordingCount } from '../src/core/voices';
+import { DEFAULT_VOICES, buildCollection, defaultVoiceLabel, formatRecordingCount, selectEnabled } from '../src/core/voices';
 
 /** Small deterministic PRNG (mulberry32) so the statistical test is reproducible. */
 function seeded(seed: number) {
@@ -79,5 +79,33 @@ describe('random voice selection', () => {
   it('describes the collection size', () => {
     expect(formatRecordingCount(1)).toBe('1 recording available');
     expect(formatRecordingCount(3)).toBe('3 recordings available');
+  });
+});
+
+describe('voice selection helpers', () => {
+  it('filters out unchecked voices and keeps the order', () => {
+    const collection = buildCollection(['custom-a', 'custom-b']);
+    expect(selectEnabled(collection, ['default-2', 'custom-a']).map((v) => v.id)).toEqual(['default-1', 'default-3', 'custom-b']);
+    expect(selectEnabled(collection, [])).toEqual(collection);
+    expect(selectEnabled(collection, collection.map((v) => v.id))).toEqual([]);
+  });
+
+  it('keeps an equal probability among the checked voices', () => {
+    const enabled = selectEnabled(buildCollection(['custom-a']), ['default-1']);
+    const rng = seeded(7);
+    const counts = new Map<string, number>();
+    const draws = 30_000;
+    for (let i = 0; i < draws; i++) {
+      const v = pickRandom(enabled, rng)!;
+      counts.set(v.id, (counts.get(v.id) ?? 0) + 1);
+    }
+    expect([...counts.keys()].sort()).toEqual(['custom-a', 'default-2', 'default-3']);
+    const expected = draws / 3;
+    const chiSquare = [...counts.values()].reduce((sum, c) => sum + (c - expected) ** 2 / expected, 0);
+    expect(chiSquare).toBeLessThan(13.82); // p = 0.001 critical value, 2 degrees of freedom
+  });
+
+  it('labels the default voices for the list', () => {
+    expect(DEFAULT_VOICES.map((_, i) => defaultVoiceLabel(i))).toEqual(['Voice 1', 'Voice 2', 'Voice 3']);
   });
 });

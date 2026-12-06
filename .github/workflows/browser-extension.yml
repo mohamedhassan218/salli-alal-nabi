@@ -84,7 +84,7 @@ jobs:
 
       - name: Package
         run: |
-          name="salli-alal-nabi-extension-${{ steps.version.outputs.version }}.zip"
+          name="salli-ala-el-nabi-extension-${{ steps.version.outputs.version }}.zip"
           (cd dist && zip -r -X "../$name" .)
           echo "ZIP_NAME=$name" >> "$GITHUB_ENV"
 

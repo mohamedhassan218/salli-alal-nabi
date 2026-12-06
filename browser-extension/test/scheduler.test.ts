@@ -1,5 +1,5 @@
 /**
- * Salli Alal Nabi
+ * Salli Ala El-Nabi
  *
  * This little piece of software was born from a simple hope:
  * that amidst the noise, responsibilities, and endless distractions
@@ -27,7 +27,7 @@
  * اللهم صل وسلم وبارك على نبينا محمد.
  *
  */
-import { ALARM_NAME, ensureSchedule, resetSchedule } from '../src/scheduler';
+import { ALARM_NAME, ensureSchedule, resetSchedule, stopSchedule } from '../src/scheduler';
 import { FakeAlarms } from './fakes/chrome';
 
 describe('reminder scheduler', () => {
@@ -67,6 +67,21 @@ describe('reminder scheduler', () => {
   it('rejects invalid intervals', async () => {
     const alarms = new FakeAlarms();
     await expect(resetSchedule(alarms, 0)).rejects.toThrow(RangeError);
+    expect(alarms.alarms.size).toBe(0);
+  });
+});
+
+describe('switching reminders off', () => {
+  it('removes the alarm', async () => {
+    const alarms = new FakeAlarms();
+    await resetSchedule(alarms, 30);
+    await stopSchedule(alarms);
+    expect(alarms.alarms.size).toBe(0);
+  });
+
+  it('is safe when no alarm exists', async () => {
+    const alarms = new FakeAlarms();
+    await expect(stopSchedule(alarms)).resolves.toBeUndefined();
     expect(alarms.alarms.size).toBe(0);
   });
 });

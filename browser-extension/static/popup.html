@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Salli Alal Nabi</title>
+    <title>Salli Ala El-Nabi</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
@@ -16,11 +16,21 @@
           </g>
           <circle cx="24" cy="24" r="4" fill="currentColor" />
         </svg>
-        <h1>Salli Alal Nabi</h1>
+        <h1>Salli Ala El-Nabi</h1>
         <p class="tagline">A gentle reminder to send prayers upon the Prophet&nbsp;ﷺ.</p>
       </section>
 
-      <section class="card" aria-labelledby="interval-label">
+      <section class="card switch-card">
+        <label class="switch-row" for="enabled-toggle">
+          <span class="switch-text">
+            <span class="switch-title">Reminders</span>
+            <span id="enabled-state" class="switch-state">On</span>
+          </span>
+          <input id="enabled-toggle" class="switch" type="checkbox" role="switch" checked />
+        </label>
+      </section>
+
+      <section class="card schedule-card" aria-labelledby="interval-label">
         <h2 id="interval-label" class="label">Reminder Interval</h2>
         <div class="big-value">
           <span id="interval-value">30</span>
@@ -39,6 +49,8 @@
       <section class="card" aria-labelledby="voices-label">
         <h2 id="voices-label" class="label">Voice Collection</h2>
         <p id="voice-count" class="count">3 recordings available</p>
+        <ul id="voice-list" class="voice-list" aria-label="Voices"></ul>
+        <p class="hint">Only checked voices are picked for reminders.</p>
         <button id="add-mp3" class="button" type="button">+ Add MP3</button>
         <input id="file-input" type="file" accept=".mp3,audio/mpeg" hidden />
         <p class="hint">Default voices + your own. Your recordings stay on this device.</p>
