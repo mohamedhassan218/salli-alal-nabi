@@ -8,6 +8,22 @@
 <strong>A small reminder for something far greater than ourselves</strong></p>
 </div>
 
+[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/bbmdnliplmlekahephkmhlmlbbejnbdg?label=Chrome%20Web%20Store&logo=googlechrome&logoColor=white&color=1E6B57)](https://chromewebstore.google.com/detail/bbmdnliplmlekahephkmhlmlbbejnbdg)
+[![Users](https://img.shields.io/chrome-web-store/users/bbmdnliplmlekahephkmhlmlbbejnbdg?color=1E6B57)](https://chromewebstore.google.com/detail/bbmdnliplmlekahephkmhlmlbbejnbdg)
+
+
+## Live on the Chrome Web Store
+
+Alhamdulillah, **Salli Alal Nabi** is now officially published on the Chrome Web Store, so you can install it in one click with no manual building needed.
+
+**[Install Salli Alal Nabi](https://chromewebstore.google.com/detail/bbmdnliplmlekahephkmhlmlbbejnbdg)**
+
+Works on Chrome, Brave, Edge and other Chromium-based browsers.
+
+---
+
+## About
+
 We spend our days occupied with work, responsibilities, ambitions, and the endless details of everyday life. Sometimes, hours pass, and we forget to pause and remember the Messenger of Allah, Muhammad ﷺ.
 
 This project was created with one humble intention: to make sending prayers upon the Prophet ﷺ a little more present in our daily lives.
