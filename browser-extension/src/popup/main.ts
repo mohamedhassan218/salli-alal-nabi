@@ -1,5 +1,5 @@
 /**
- * Salli Alal Nabi
+ * Salli Ala El-Nabi
  *
  * This little piece of software was born from a simple hope:
  * that amidst the noise, responsibilities, and endless distractions
@@ -28,12 +28,24 @@
  *
  */
 
+import { createSourceResolver } from '../audioSource';
 import { SettingsStore } from '../storage/settings';
 import { VoiceStore } from '../storage/voiceStore';
 import { initPopup } from './popup';
 
+const voices = new VoiceStore();
+
 void initPopup(document, {
   settings: new SettingsStore(chrome.storage.local),
   alarms: chrome.alarms,
-  voices: new VoiceStore(),
+  voices,
+  preview: {
+    createAudio: () => new Audio(),
+    resolveSource: createSourceResolver({
+      getStored: (id) => voices.get(id),
+      getURL: (path) => chrome.runtime.getURL(path),
+      createObjectURL: (blob) => URL.createObjectURL(blob),
+      revokeObjectURL: (url) => URL.revokeObjectURL(url),
+    }),
+  },
 });

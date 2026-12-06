@@ -1,5 +1,5 @@
 /**
- * Salli Alal Nabi
+ * Salli Ala El-Nabi
  *
  * This little piece of software was born from a simple hope:
  * that amidst the noise, responsibilities, and endless distractions
@@ -66,5 +66,21 @@ describe('privacy & offline guarantees', () => {
       expect(() => readFileSync(join(root, 'static', path))).not.toThrow();
     }
     expect(() => readFileSync(join(root, 'static', manifest.action.default_popup))).not.toThrow();
+  });
+});
+
+describe('naming', () => {
+  it('uses the product name "Salli Ala El-Nabi" everywhere it is shown', () => {
+    expect(manifest.name).toBe('Salli Ala El-Nabi');
+    expect(manifest.short_name).toBe('Salli Ala El-Nabi');
+    expect(manifest.action.default_title).toBe('Salli Ala El-Nabi');
+    const popup = readFileSync(join(root, 'static/popup.html'), 'utf8');
+    expect(popup).toContain('<title>Salli Ala El-Nabi</title>');
+    expect(popup).toContain('<h1>Salli Ala El-Nabi</h1>');
+  });
+
+  it('no longer shows the old name in any user-facing file', () => {
+    const files = [...sources(join(root, 'static')), join(root, 'README.md'), join(root, '../README.md')];
+    for (const file of files) expect(readFileSync(file, 'utf8'), file).not.toMatch(/Salli Alal Nabi/i);
   });
 });

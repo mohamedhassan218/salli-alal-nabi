@@ -1,5 +1,5 @@
 /**
- * Salli Alal Nabi
+ * Salli Ala El-Nabi
  *
  * This little piece of software was born from a simple hope:
  * that amidst the noise, responsibilities, and endless distractions
@@ -31,7 +31,7 @@
 import type { Voice } from './core/voices';
 import type { PlayMessage, PlayResponse } from './messages';
 import { triggerReminder } from './reminder';
-import { ALARM_NAME, ensureSchedule } from './scheduler';
+import { ALARM_NAME, ensureSchedule, stopSchedule } from './scheduler';
 import { SettingsStore } from './storage/settings';
 import { VoiceStore } from './storage/voiceStore';
 
@@ -66,7 +66,8 @@ async function playInOffscreen(voice: Voice): Promise<PlayResponse> {
 
 async function restore(): Promise<void> {
   const interval = await settings.initialize();
-  await ensureSchedule(chrome.alarms, interval);
+  if (await settings.isEnabled()) await ensureSchedule(chrome.alarms, interval);
+  else await stopSchedule(chrome.alarms);
 }
 
 chrome.runtime.onInstalled.addListener(() => void restore());
@@ -74,5 +75,10 @@ chrome.runtime.onStartup.addListener(() => void restore());
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name !== ALARM_NAME) return;
-  void triggerReminder({ listCustomIds: () => voices.listIds(), play: playInOffscreen });
+  void triggerReminder({
+    listCustomIds: () => voices.listIds(),
+    listDisabledIds: () => settings.getDisabledVoices(),
+    isEnabled: () => settings.isEnabled(),
+    play: playInOffscreen,
+  });
 });

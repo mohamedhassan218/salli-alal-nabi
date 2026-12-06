@@ -1,5 +1,5 @@
 /**
- * Salli Alal Nabi
+ * Salli Ala El-Nabi
  *
  * This little piece of software was born from a simple hope:
  * that amidst the noise, responsibilities, and endless distractions
@@ -35,6 +35,7 @@ export interface StoredVoice {
   addedAt: number;
 }
 
+// Kept from the original name on purpose: renaming the database would orphan users' saved recordings.
 const DB_NAME = 'salli-alal-nabi';
 const STORE = 'voices';
 
@@ -73,6 +74,12 @@ export class VoiceStore {
   async listIds(): Promise<string[]> {
     const keys = await request((await this.store('readonly')).getAllKeys());
     return keys.map(String);
+  }
+
+  /** Id and file name of every recording, oldest first (the audio bytes are left out). */
+  async list(): Promise<{ id: string; name: string }[]> {
+    const all = (await request((await this.store('readonly')).getAll())) as StoredVoice[];
+    return all.sort((a, b) => a.addedAt - b.addedAt).map(({ id, name }) => ({ id, name }));
   }
 
   async count(): Promise<number> {

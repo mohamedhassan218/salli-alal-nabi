@@ -1,5 +1,5 @@
 /**
- * Salli Alal Nabi
+ * Salli Ala El-Nabi
  *
  * This little piece of software was born from a simple hope:
  * that amidst the noise, responsibilities, and endless distractions
@@ -28,21 +28,21 @@
  *
  */
 
+import { createSourceResolver } from '../audioSource';
+import type { Voice } from '../core/voices';
 import { isPlayMessage, type PlayResponse } from '../messages';
 import { VoiceStore } from '../storage/voiceStore';
 import { ReminderPlayer } from './player';
-import type { Voice } from '../core/voices';
 
 const player = new ReminderPlayer(() => new Audio());
 const voices = new VoiceStore();
 
-async function resolveSource(voice: Voice): Promise<{ src: string; revoke?: () => void }> {
-  if (voice.kind === 'default') return { src: chrome.runtime.getURL(voice.path) };
-  const stored = await voices.get(voice.id);
-  if (!stored) throw new Error(`Recording ${voice.id} not found`);
-  const src = URL.createObjectURL(new Blob([stored.data], { type: 'audio/mpeg' }));
-  return { src, revoke: () => URL.revokeObjectURL(src) };
-}
+const resolveSource = createSourceResolver({
+  getStored: (id) => voices.get(id),
+  getURL: (path) => chrome.runtime.getURL(path),
+  createObjectURL: (blob) => URL.createObjectURL(blob),
+  revokeObjectURL: (url) => URL.revokeObjectURL(url),
+});
 
 async function handlePlay(voice: Voice): Promise<PlayResponse> {
   if (player.isPlaying) return { status: 'busy' };

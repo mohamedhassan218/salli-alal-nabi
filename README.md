@@ -1,4 +1,4 @@
-# Salli Alal Nabi ﷺ
+# Salli Ala El-Nabi ﷺ
 
 <div align="center">
   <p align="center">
@@ -14,9 +14,9 @@
 
 ## Live on the Chrome Web Store
 
-Alhamdulillah, **Salli Alal Nabi** is now officially published on the Chrome Web Store, so you can install it in one click with no manual building needed.
+Alhamdulillah, **Salli Ala El-Nabi** is now officially published on the Chrome Web Store, so you can install it in one click with no manual building needed.
 
-**[Install Salli Alal Nabi](https://chromewebstore.google.com/detail/bbmdnliplmlekahephkmhlmlbbejnbdg)**
+**[Install Salli Ala El-Nabi](https://chromewebstore.google.com/detail/bbmdnliplmlekahephkmhlmlbbejnbdg)**
 
 Works on Chrome, Brave, Edge and other Chromium-based browsers.
 
@@ -50,7 +50,7 @@ Both apps follow [design-document.md](design-document.md). They have the same si
 ## Principles
 
 - **Offline:** no backend, no network requests, no analytics. Tests fail if code tries to reach the network.
-- **Local storage only:** settings are `reminder_interval`. Imported MP3s are copied into app-private storage.
+- **Local storage only:** settings are `reminder_interval`, plus (extension) the on/off switch and the list of unchecked voices. Imported MP3s are copied into app-private storage.
 - **Default voices:** there is one source of truth, `mobile-app/assets/voices/voice-{1,2,3}.mp3`. The extension build copies them.
 
 > **Replace the placeholder voices.** The three bundled MP3s are generated chimes. They are only there so the apps work and the tests pass.
@@ -59,7 +59,7 @@ Both apps follow [design-document.md](design-document.md). They have the same si
 ## Run the tests (offline)
 
 ```bash
-cd browser-extension && npm install && npm test   # 58 tests (Vitest)
+cd browser-extension && npm install && npm test   # 97 tests (Vitest)
 cd mobile-app && flutter pub get && flutter test   # unit + widget tests
 ```
 

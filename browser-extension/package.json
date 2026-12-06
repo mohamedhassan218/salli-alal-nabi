@@ -1,8 +1,8 @@
 {
-  "name": "salli-alal-nabi-extension",
-  "version": "1.0.0",
+  "name": "salli-ala-el-nabi-extension",
+  "version": "1.1.0",
   "private": true,
-  "description": "Salli Alal Nabi — offline voice reminder browser extension (Manifest V3).",
+  "description": "Salli Ala El-Nabi — offline voice reminder browser extension (Manifest V3).",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",

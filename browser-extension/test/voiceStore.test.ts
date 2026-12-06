@@ -1,5 +1,5 @@
 /**
- * Salli Alal Nabi
+ * Salli Ala El-Nabi
  *
  * This little piece of software was born from a simple hope:
  * that amidst the noise, responsibilities, and endless distractions
@@ -67,5 +67,22 @@ describe('custom voice storage (IndexedDB)', () => {
     const store = new VoiceStore(factory);
     const ids = await Promise.all([1, 2, 3, 4].map(() => store.add('same.mp3', bytes(0), 5)));
     expect(new Set(ids).size).toBe(4);
+  });
+});
+
+describe('listing custom voices', () => {
+  it('returns ids and names oldest first, without the audio bytes', async () => {
+    const store = new VoiceStore(new IDBFactory());
+    const b = await store.add('second.mp3', bytes(2), 200);
+    const a = await store.add('first.mp3', bytes(1), 100);
+    const list = await store.list();
+    expect(list).toEqual([
+      { id: a, name: 'first.mp3' },
+      { id: b, name: 'second.mp3' },
+    ]);
+  });
+
+  it('is empty when nothing was imported', async () => {
+    expect(await new VoiceStore(new IDBFactory()).list()).toEqual([]);
   });
 });

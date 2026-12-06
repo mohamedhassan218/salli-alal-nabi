@@ -1,5 +1,5 @@
 # Product Design Document
-## Salli Alal Nabi - Offline Voice Reminder
+## Salli Ala El-Nabi - Offline Voice Reminder
 
 **Version:** 1.0  
 **Status:** Proposed  
@@ -11,7 +11,7 @@
 
 ### 1.1 Purpose
 
-Salli Alal Nabi is a lightweight, completely offline application designed to remind users to send prayers upon Prophet Muhammad ﷺ (الصلاة على النبي).
+Salli Ala El-Nabi is a lightweight, completely offline application designed to remind users to send prayers upon Prophet Muhammad ﷺ (الصلاة على النبي).
 
 The application periodically plays a randomly selected voice recording from a locally stored collection of audio files.
 
@@ -169,7 +169,7 @@ It contains three sections.
 
 **Section A - Application Identity**
 
-- Application name: Salli Alal Nabi.
+- Application name: Salli Ala El-Nabi.
 - A small, simple visual symbol.
 - A short description: "A gentle reminder to send prayers upon the Prophet ﷺ."
 
@@ -196,7 +196,7 @@ Suggested layout:
 ```text
 ┌─────────────────────────────────┐
 │                                 │
-│         Salli Alal Nabi        │
+│         Salli Ala El-Nabi        │
 │                                 │
 │   A gentle reminder throughout │
 │          your day ﷺ             │
